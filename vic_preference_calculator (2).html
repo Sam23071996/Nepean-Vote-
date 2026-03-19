@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Victorian Preference Flow Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #13161d;
+    --border: #1e2330;
+    --border-light: #2a3045;
+    --text: #e8eaf0;
+    --text-dim: #7a8099;
+    --text-muted: #454d66;
+    --accent: #f0c040;
+    --labor: #e8403a;
+    --liberal: #1a6fc4;
+    --greens: #3aab5a;
+    --one-nation: #f5a623;
+    --libertarian: #f0c040;
+    --independent: #9b59b6;
+    --family-first: #e67e22;
+    --ajp: #27ae60;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+    min-height: 100vh;
+    padding: 0;
+  }
+  /* Grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(240,192,64,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(240,192,64,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .header {
+    position: relative;
+    z-index: 1;
+    border-bottom: 1px solid var(--border);
+    padding: 28px 40px 24px;
+    background: linear-gradient(180deg, rgba(240,192,64,0.06) 0%, transparent 100%);
+  }
+  .header-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 20px;
+  }
+  .header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 2rem;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    line-height: 1.1;
+    color: var(--text);
+  }
+  .header h1 span { color: var(--accent); }
+  .header-sub {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-top: 6px;
+  }
+  .badge {
+    background: rgba(240,192,64,0.12);
+    border: 1px solid rgba(240,192,64,0.25);
+    color: var(--accent);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    padding: 4px 10px;
+    border-radius: 2px;
+    white-space: nowrap;
+    margin-top: 4px;
+  }
+
+  .main {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    grid-template-columns: 1fr 380px;
+    gap: 0;
+    min-height: calc(100vh - 100px);
+  }
+
+  /* LEFT PANEL */
+  .left-panel {
+    padding: 32px 40px;
+    border-right: 1px solid var(--border);
+  }
+  .section-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .warning-banner {
+    background: rgba(240,192,64,0.07);
+    border: 1px solid rgba(240,192,64,0.2);
+    border-left: 3px solid var(--accent);
+    padding: 10px 14px;
+    margin-bottom: 24px;
+    font-size: 0.78rem;
+    color: var(--text-dim);
+    line-height: 1.5;
+  }
+  .warning-banner strong { color: var(--accent); }
+
+  .total-indicator {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    margin-bottom: 24px;
+    border-radius: 2px;
+  }
+  .total-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    letter-spacing: 0.08em;
+  }
+  .total-value {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 1.1rem;
+    font-weight: 600;
+    transition: color 0.2s;
+  }
+  .total-value.ok { color: var(--greens); }
+  .total-value.warn { color: var(--accent); }
+  .total-value.over { color: var(--labor); }
+  .normalize-btn {
+    background: rgba(240,192,64,0.1);
+    border: 1px solid rgba(240,192,64,0.3);
+    color: var(--accent);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.08em;
+    padding: 6px 12px;
+    cursor: pointer;
+    border-radius: 2px;
+    transition: all 0.15s;
+  }
+  .normalize-btn:hover { background: rgba(240,192,64,0.2); }
+
+  .party-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .party-row {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    padding: 14px 16px;
+    transition: border-color 0.2s;
+  }
+  .party-row:hover { border-color: var(--border-light); }
+  .party-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+  .party-name-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .party-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .party-name {
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .party-abbr {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--text-muted);
+  }
+  .primary-value {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text);
+    min-width: 48px;
+    text-align: right;
+  }
+  .slider-wrap {
+    position: relative;
+  }
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+    background: var(--border-light);
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--thumb-color, #fff);
+    border: 2px solid rgba(0,0,0,0.3);
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+  .bar-track {
+    height: 4px;
+    border-radius: 2px;
+    margin-top: 6px;
+    background: var(--border-light);
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.2s;
+  }
+
+  /* Preference matrix toggle */
+  .pref-toggle {
+    margin-top: 12px;
+    border-top: 1px solid var(--border);
+    padding-top: 10px;
+  }
+  .pref-toggle-btn {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.08em;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0;
+    transition: color 0.15s;
+  }
+  .pref-toggle-btn:hover { color: var(--text-dim); }
+  .pref-toggle-btn .arrow { transition: transform 0.2s; }
+  .pref-toggle-btn.open .arrow { transform: rotate(90deg); }
+  .pref-matrix {
+    display: none;
+    margin-top: 10px;
+    gap: 6px;
+    flex-direction: column;
+  }
+  .pref-matrix.open { display: flex; }
+  .pref-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    align-items: center;
+  }
+  .pref-target {
+    font-size: 0.72rem;
+    color: var(--text-dim);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .pref-target-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .pref-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  input[type=range].pref-slider {
+    height: 3px;
+    flex: 1;
+  }
+  input[type=range].pref-slider::-webkit-slider-thumb {
+    width: 10px;
+    height: 10px;
+  }
+  .pref-val {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    min-width: 32px;
+    text-align: right;
+  }
+
+  /* RIGHT PANEL */
+  .right-panel {
+    padding: 32px 28px;
+    background: rgba(10,12,17,0.5);
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  .result-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  .result-card-header {
+    padding: 14px 18px;
+    border-bottom: 1px solid var(--border);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+  .result-card-body { padding: 18px; }
+
+  /* 2PP Result */
+  .twopp-container {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .twopp-bar-wrap {
+    background: var(--border);
+    border-radius: 2px;
+    height: 32px;
+    display: flex;
+    overflow: hidden;
+    position: relative;
+  }
+  /* twopp bar segments rendered dynamically via inline styles */
+  .twopp-bar-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: rgba(255,255,255,0.9);
+    white-space: nowrap;
+  }
+  .twopp-midline {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: rgba(255,255,255,0.2);
+    pointer-events: none;
+  }
+  .twopp-midline::after {
+    content: '50';
+    position: absolute;
+    top: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--text-muted);
+  }
+  .twopp-values {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .twopp-val-card {
+    padding: 14px;
+    border-radius: 2px;
+    text-align: center;
+  }
+  .twopp-val-card.labor-card { background: rgba(232,64,58,0.1); border: 1px solid rgba(232,64,58,0.25); }
+  .twopp-val-card.liberal-card { background: rgba(26,111,196,0.1); border: 1px solid rgba(26,111,196,0.25); }
+  .twopp-party-label {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.62rem;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+  }
+  .twopp-pct {
+    font-family: 'Playfair Display', serif;
+    font-size: 2.2rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .twopp-pct.labor-color { color: var(--labor); }
+  .twopp-pct.liberal-color { color: var(--liberal); }
+  .twopp-swing {
+    text-align: center;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.7rem;
+    padding: 10px;
+    background: rgba(240,192,64,0.06);
+    border: 1px solid rgba(240,192,64,0.15);
+    border-radius: 2px;
+  }
+  .swing-label { color: var(--text-muted); margin-bottom: 2px; }
+  .swing-value { color: var(--accent); font-size: 0.85rem; font-weight: 600; }
+
+  /* Count progression */
+  .count-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .count-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .count-item:last-child { border-bottom: none; }
+  .count-order {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.62rem;
+    color: var(--text-muted);
+    min-width: 20px;
+  }
+  .count-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .count-name { font-size: 0.8rem; color: var(--text-dim); flex: 1; }
+  .count-pct {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.75rem;
+    font-weight: 600;
+    min-width: 42px;
+    text-align: right;
+  }
+  .count-status {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 0.6rem;
+    padding: 2px 7px;
+    border-radius: 2px;
+    min-width: 60px;
+    text-align: center;
+  }
+  .status-elected { background: rgba(58,171,90,0.15); color: var(--greens); border: 1px solid rgba(58,171,90,0.3); }
+  .status-eliminated { background: rgba(255,255,255,0.03); color: var(--text-muted); border: 1px solid var(--border); }
+  .status-count { background: rgba(240,192,64,0.1); color: var(--accent); border: 1px solid rgba(240,192,64,0.25); }
+
+  /* Pref flow mini chart */
+  .flow-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .flow-item {
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    gap: 8px;
+    align-items: center;
+    font-size: 0.76rem;
+  }
+  .flow-from { color: var(--text-muted); font-size: 0.68rem; font-family: 'IBM Plex Mono', monospace; }
+  .flow-bar-wrap { background: var(--border); border-radius: 1px; height: 6px; overflow: hidden; }
+  .flow-bar { height: 100%; border-radius: 1px; transition: width 0.3s; }
+  .flow-to { font-size: 0.68rem; font-family: 'IBM Plex Mono', monospace; color: var(--text-dim); white-space: nowrap; }
+  .flow-amt { font-family: 'IBM Plex Mono', monospace; font-size: 0.68rem; color: var(--text-dim); text-align: right; min-width: 36px; }
+
+  .footnote {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    line-height: 1.6;
+    padding: 0 28px 28px;
+    position: relative;
+    z-index: 1;
+  }
+
+  @media (max-width: 900px) {
+    .main { grid-template-columns: 1fr; }
+    .left-panel { border-right: none; border-bottom: 1px solid var(--border); }
+    .header { padding: 20px 20px 16px; }
+    .left-panel { padding: 24px 20px; }
+    .right-panel { padding: 24px 20px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-top">
+    <div>
+      <div class="header-sub">Scenario Analysis Tool</div>
+      <h1>Victorian <span>Preference</span><br>Flow Calculator</h1>
+    </div>
+    <div class="badge">OPTIONAL PREFERENTIAL</div>
+  </div>
+</div>
+
+<div class="main">
+  <div class="left-panel">
+    <div class="section-label">Primary Vote Allocation</div>
+    <div class="warning-banner">
+      <strong>Note:</strong> This is a scenario modelling tool. Preference flows are based on typical Victorian patterns and can be customised. Victoria uses optional preferential voting for Legislative Assembly seats.
+    </div>
+
+    <div class="total-indicator">
+      <span class="total-label">Total Primary Vote</span>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <span class="total-value" id="total-display">100.0%</span>
+        <button class="normalize-btn" onclick="normalizePrimaries()">↺ Normalise to 100%</button>
+      </div>
+    </div>
+
+    <div class="party-grid" id="party-grid"></div>
+  </div>
+
+  <div class="right-panel">
+    <div class="section-label" style="margin-bottom:0">2PP Result</div>
+
+    <div class="result-card">
+      <div class="result-card-header">Two-Candidate Preferred</div>
+      <div class="result-card-body">
+        <div class="twopp-container" id="twopp-container">
+          <!-- Dynamically rendered -->
+        </div>
+      </div>
+    </div>
+
+    <div class="result-card">
+      <div class="result-card-header">Elimination Order & Count</div>
+      <div class="result-card-body">
+        <div class="count-list" id="count-list"></div>
+      </div>
+    </div>
+
+    <div class="result-card">
+      <div class="result-card-header">Key Preference Flows to Final Two</div>
+      <div class="result-card-body">
+        <div class="flow-list" id="flow-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="footnote">
+  * Preference flows are indicative estimates based on historical Victorian data and typical patterns. Actual preferences vary by electorate, candidate, and campaign. Exhaust rates modelled at realistic levels for optional preferential. This tool is for scenario analysis only.
+</div>
+
+<script>
+// ─── Party definitions ────────────────────────────────────────────────────────
+const PARTIES = [
+  { id: 'one_nation',   name: 'One Nation',              abbr: 'ON',  color: '#f5a623', primary: 5  },
+  { id: 'liberal',      name: 'Liberal Party',           abbr: 'LIB', color: '#1a6fc4', primary: 32 },
+  { id: 'labor',        name: 'Labor',                   abbr: 'ALP', color: '#e8403a', primary: 33 },
+  { id: 'greens',       name: 'Greens',                  abbr: 'GRN', color: '#3aab5a', primary: 12 },
+  { id: 'libertarian',  name: 'Libertarian Party of Vic',abbr: 'LPV', color: '#f0c040', primary: 2  },
+  { id: 'ind_left',     name: 'Independent (Left)',      abbr: 'IND', color: '#9b59b6', primary: 6  },
+  { id: 'family_first', name: 'Family First',            abbr: 'FF',  color: '#e67e22', primary: 4  },
+  { id: 'ajp',          name: 'Animal Justice Party',    abbr: 'AJP', color: '#27ae60', primary: 6  }
+];
+
+// PREF_FLOWS[fromId][toId] = % of fromId's votes that flow to toId (rest exhaust)
+// These represent preferences between ALL pairs so the count can be fully dynamic.
+const PREF_FLOWS = {
+  one_nation:   { liberal: 52, labor: 10, greens: 2,  libertarian: 6,  ind_left: 4,  family_first: 10, ajp: 2  },
+  liberal:      { labor: 12,  greens: 4,  one_nation: 8,  libertarian: 4,  ind_left: 5,  family_first: 10, ajp: 2  },
+  labor:        { greens: 15, liberal: 8, one_nation: 2,  libertarian: 2,  ind_left: 12, family_first: 2,  ajp: 4  },
+  greens:       { labor: 55, liberal: 4,  one_nation: 1,  libertarian: 3,  ind_left: 14, family_first: 1,  ajp: 8  },
+  libertarian:  { liberal: 38, labor: 8, one_nation: 10, greens: 3,  ind_left: 4,  family_first: 8,  ajp: 2  },
+  ind_left:     { labor: 40, greens: 20, liberal: 5,  one_nation: 1,  libertarian: 2,  family_first: 2,  ajp: 8  },
+  family_first: { liberal: 42, labor: 8, one_nation: 12, greens: 1,  libertarian: 6,  ind_left: 3,  ajp: 1  },
+  ajp:          { greens: 32, labor: 32, liberal: 3,  one_nation: 1,  libertarian: 2,  ind_left: 10, family_first: 1 }
+};
+
+let parties = PARTIES.map(p => ({ ...p }));
+
+function getParty(id) { return parties.find(p => p.id === id); }
+
+// ─── Preference UI rendering ──────────────────────────────────────────────────
+function renderParties() {
+  const grid = document.getElementById('party-grid');
+  grid.innerHTML = '';
+  parties.forEach(party => {
+    const div = document.createElement('div');
+    div.className = 'party-row';
+    div.innerHTML = `
+      <div class="party-header">
+        <div class="party-name-wrap">
+          <div class="party-dot" style="background:${party.color}"></div>
+          <div>
+            <div class="party-name">${party.name}</div>
+            <div class="party-abbr">${party.abbr}</div>
+          </div>
+        </div>
+        <div class="primary-value" id="pval-${party.id}">${party.primary.toFixed(1)}%</div>
+      </div>
+      <div class="slider-wrap">
+        <input type="range" min="0" max="60" step="0.5" value="${party.primary}"
+          style="--thumb-color:${party.color}; background: linear-gradient(to right, ${party.color}55 0%, ${party.color}55 ${(party.primary/60)*100}%, var(--border-light) ${(party.primary/60)*100}%, var(--border-light) 100%)"
+          oninput="updatePrimary('${party.id}', this.value, this)"
+        />
+      </div>
+      ${renderPrefToggle(party)}
+    `;
+    grid.appendChild(div);
+  });
+}
+
+function renderPrefToggle(party) {
+  const flows = PREF_FLOWS[party.id] || {};
+  const totalOut = Object.values(flows).reduce((s, v) => s + v, 0);
+  const exhaust = Math.max(0, 100 - totalOut);
+  const rows = parties
+    .filter(p => p.id !== party.id)
+    .map(target => {
+      const val = flows[target.id] || 0;
+      return `
+        <div class="pref-row">
+          <div class="pref-target">
+            <div class="pref-target-dot" style="background:${target.color}"></div>
+            → ${target.abbr}
+          </div>
+          <div class="pref-input-wrap">
+            <input type="range" class="pref-slider" min="0" max="100" step="1" value="${val}"
+              style="--thumb-color:${target.color}"
+              oninput="updatePref('${party.id}','${target.id}',this.value)"
+            />
+            <span class="pref-val" id="pref-${party.id}-${target.id}">${val}%</span>
+          </div>
+        </div>`;
+    }).join('');
+
+  return `
+    <div class="pref-toggle">
+      <button class="pref-toggle-btn" onclick="togglePrefs('${party.id}', this)">
+        <span class="arrow">▶</span> Preference distribution
+      </button>
+      <div class="pref-matrix" id="pref-matrix-${party.id}">
+        ${rows}
+        <div class="pref-row" style="background:rgba(255,255,255,0.02);padding:4px 0;border-radius:2px;margin-top:2px;">
+          <div class="pref-target" style="color:var(--text-muted)">↗ Exhaust</div>
+          <span class="pref-val" id="pref-${party.id}-exhaust" style="color:var(--text-muted)">${exhaust}%</span>
+        </div>
+      </div>
+    </div>`;
+}
+
+function togglePrefs(id, btn) {
+  document.getElementById(`pref-matrix-${id}`).classList.toggle('open');
+  btn.classList.toggle('open');
+}
+
+// ─── Update handlers ──────────────────────────────────────────────────────────
+function updatePrimary(id, val, slider) {
+  const party = getParty(id);
+  party.primary = parseFloat(val);
+  document.getElementById(`pval-${id}`).textContent = parseFloat(val).toFixed(1) + '%';
+  slider.style.background = `linear-gradient(to right, ${party.color}55 0%, ${party.color}55 ${(val/60)*100}%, var(--border-light) ${(val/60)*100}%, var(--border-light) 100%)`;
+  updateTotal();
+  calculate();
+}
+
+function updatePref(fromId, toId, val) {
+  val = parseInt(val);
+  if (!PREF_FLOWS[fromId]) PREF_FLOWS[fromId] = {};
+  PREF_FLOWS[fromId][toId] = val;
+  document.getElementById(`pref-${fromId}-${toId}`).textContent = val + '%';
+  // Recalculate exhaust
+  const totalOut = Object.values(PREF_FLOWS[fromId]).reduce((s, v) => s + v, 0);
+  const exhaust = Math.max(0, 100 - totalOut);
+  const exEl = document.getElementById(`pref-${fromId}-exhaust`);
+  if (exEl) exEl.textContent = exhaust + '%';
+  calculate();
+}
+
+function updateTotal() {
+  const total = parties.reduce((s, p) => s + p.primary, 0);
+  const el = document.getElementById('total-display');
+  el.textContent = total.toFixed(1) + '%';
+  el.className = 'total-value ' + (Math.abs(total - 100) < 0.1 ? 'ok' : (total > 100 ? 'over' : 'warn'));
+}
+
+function normalizePrimaries() {
+  const total = parties.reduce((s, p) => s + p.primary, 0);
+  if (total === 0) return;
+  parties.forEach(p => p.primary = (p.primary / total) * 100);
+  renderParties();
+  updateTotal();
+  calculate();
+}
+
+// ─── Core count simulation ────────────────────────────────────────────────────
+// Runs a full optional-preferential count, eliminating the lowest candidate
+// each round and distributing their preferences to all still-active candidates.
+// Returns { finalist1, finalist2, counts, flowLog }
+function runCount() {
+  // Working vote tallies (percentage points)
+  const tallies = {};
+  parties.forEach(p => { tallies[p.id] = p.primary; });
+
+  const active = new Set(parties.map(p => p.id));
+  const eliminationOrder = []; // [{id, tallyAtElim}]
+  const flowLog = [];          // [{fromId, flows:[{toId,amount}], exhaust}]
+
+  while (active.size > 2) {
+    // Find lowest active candidate
+    let minId = null, minVal = Infinity;
+    active.forEach(id => {
+      if (tallies[id] < minVal) { minVal = tallies[id]; minId = id; }
+    });
+
+    // Distribute preferences from minId to remaining active candidates
+    const flows = PREF_FLOWS[minId] || {};
+    const totalOutPct = Object.entries(flows)
+      .filter(([tid]) => active.has(tid) && tid !== minId)
+      .reduce((s, [, v]) => s + v, 0);
+
+    // Scale flows so only active-candidate flows count; rest exhaust
+    const flowDetails = [];
+    let distributed = 0;
+    Object.entries(flows).forEach(([toId, rawPct]) => {
+      if (active.has(toId) && toId !== minId && rawPct > 0) {
+        // Use raw pct as declared (exhaust = remainder)
+        const amount = (rawPct / 100) * tallies[minId];
+        tallies[toId] += amount;
+        distributed += amount;
+        flowDetails.push({ toId, amount });
+      }
+    });
+    const exhaust = tallies[minId] - distributed;
+
+    flowLog.push({ fromId: minId, fromTally: tallies[minId], flows: flowDetails, exhaust });
+    eliminationOrder.push({ id: minId, tally: tallies[minId] });
+    active.delete(minId);
+    tallies[minId] = 0;
+  }
+
+  const [id1, id2] = [...active];
+  const f1 = { id: id1, tally: tallies[id1] };
+  const f2 = { id: id2, tally: tallies[id2] };
+  // Sort so higher tally is first
+  const [winner, runner] = f1.tally >= f2.tally ? [f1, f2] : [f2, f1];
+
+  return { winner, runner, eliminationOrder, flowLog, tallies };
+}
+
+// ─── Render results ───────────────────────────────────────────────────────────
+function calculate() {
+  const { winner, runner, eliminationOrder, flowLog, tallies } = runCount();
+  const finalTwo = new Set([winner.id, runner.id]);
+
+  const tcp = winner.tally + runner.tally;
+  const winnerPct = tcp > 0 ? (winner.tally / tcp) * 100 : 50;
+  const runnerPct = 100 - winnerPct;
+
+  const wp = getParty(winner.id);
+  const rp = getParty(runner.id);
+
+  // ── TCP display ──
+  const container = document.getElementById('twopp-container');
+  container.innerHTML = `
+    <div style="position:relative; margin-top:18px;">
+      <div class="twopp-bar-wrap">
+        <div style="background:linear-gradient(90deg,${wp.color}cc,${wp.color}99);height:100%;width:${winnerPct}%;transition:width 0.4s cubic-bezier(0.4,0,0.2,1);display:flex;align-items:center;padding-left:10px;overflow:hidden;">
+          <span class="twopp-bar-label">${winnerPct > 12 ? wp.abbr + ' ' + winnerPct.toFixed(1) + '%' : ''}</span>
+        </div>
+        <div style="background:linear-gradient(90deg,${rp.color}99,${rp.color}cc);height:100%;flex:1;transition:all 0.4s cubic-bezier(0.4,0,0.2,1);display:flex;align-items:center;justify-content:flex-end;padding-right:10px;overflow:hidden;">
+          <span class="twopp-bar-label">${runnerPct > 12 ? rp.abbr + ' ' + runnerPct.toFixed(1) + '%' : ''}</span>
+        </div>
+      </div>
+      <div class="twopp-midline"></div>
+    </div>
+    <div class="twopp-values">
+      <div class="twopp-val-card" style="background:${wp.color}18;border:1px solid ${wp.color}40;">
+        <div class="twopp-party-label">${wp.abbr} — ${wp.name.toUpperCase()}</div>
+        <div class="twopp-pct" style="color:${wp.color}">${winnerPct.toFixed(1)}%</div>
+      </div>
+      <div class="twopp-val-card" style="background:${rp.color}18;border:1px solid ${rp.color}40;">
+        <div class="twopp-party-label">${rp.abbr} — ${rp.name.toUpperCase()}</div>
+        <div class="twopp-pct" style="color:${rp.color}">${runnerPct.toFixed(1)}%</div>
+      </div>
+    </div>
+    <div class="twopp-swing">
+      <div class="swing-label">PROJECTED RESULT</div>
+      <div class="swing-value" style="color:${wp.color}">
+        ${winnerPct > 52
+          ? `${wp.name.toUpperCase()} WIN — ${(winnerPct - 50).toFixed(1)}% margin`
+          : `NARROW ${wp.name.toUpperCase()} — ${(winnerPct - 50).toFixed(1)}% margin`}
+      </div>
+    </div>
+  `;
+
+  // ── Elimination order list ──
+  // Build display: eliminated lowest→highest, then the two finalists
+  const countEl = document.getElementById('count-list');
+  countEl.innerHTML = '';
+
+  // Show in display order: highest primary first
+  const displayOrder = [...parties].sort((a, b) => b.primary - a.primary);
+  displayOrder.forEach((party, i) => {
+    const isFinalist = finalTwo.has(party.id);
+    const finalTally = isFinalist ? tallies[party.id] : null;
+    const elimEntry = eliminationOrder.find(e => e.id === party.id);
+    const statusHtml = isFinalist
+      ? `<span class="count-status status-count">FINAL 2</span>`
+      : `<span class="count-status status-eliminated">ELIM.</span>`;
+    const tallyDisplay = isFinalist
+      ? `<span class="count-pct" style="color:${party.color}">${party.primary.toFixed(1)}% → <strong>${finalTally.toFixed(1)}%</strong></span>`
+      : `<span class="count-pct" style="color:${party.color}">${party.primary.toFixed(1)}%</span>`;
+
+    countEl.innerHTML += `
+      <div class="count-item">
+        <span class="count-order">${i + 1}</span>
+        <div class="count-dot" style="background:${party.color}"></div>
+        <span class="count-name">${party.abbr}</span>
+        ${tallyDisplay}
+        ${statusHtml}
+      </div>`;
+  });
+
+  // ── Flow log ──
+  const flowEl = document.getElementById('flow-list');
+  flowEl.innerHTML = '';
+
+  if (flowLog.length === 0) {
+    flowEl.innerHTML = '<div style="font-size:0.75rem;color:var(--text-muted)">No eliminations yet.</div>';
+    return;
+  }
+
+  flowLog.forEach(item => {
+    const fromParty = getParty(item.fromId);
+    const maxAmt = Math.max(...item.flows.map(f => f.amount), item.exhaust, 0.01);
+    const flowRows = item.flows.map(f => {
+      const tp = getParty(f.toId);
+      return `
+        <div class="flow-item">
+          <span class="flow-from" style="color:${tp.color}">→ ${tp.abbr}</span>
+          <div class="flow-bar-wrap"><div class="flow-bar" style="width:${(f.amount/maxAmt)*100}%;background:${tp.color}"></div></div>
+          <span class="flow-amt" style="color:${tp.color}">${f.amount.toFixed(2)}%</span>
+        </div>`;
+    }).join('');
+
+    flowEl.innerHTML += `
+      <div style="margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid var(--border);">
+        <div style="font-size:0.72rem;color:${fromParty.color};font-weight:500;margin-bottom:7px;font-family:'IBM Plex Mono',monospace;">
+          ${fromParty.abbr} eliminated — ${item.fromTally.toFixed(1)}% distributed
+        </div>
+        ${flowRows}
+        <div class="flow-item">
+          <span class="flow-from" style="color:var(--text-muted)">exhaust</span>
+          <div class="flow-bar-wrap"><div class="flow-bar" style="width:${(item.exhaust/maxAmt)*100}%;background:var(--border-light)"></div></div>
+          <span class="flow-amt">${item.exhaust.toFixed(2)}%</span>
+        </div>
+      </div>`;
+  });
+}
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+renderParties();
+updateTotal();
+calculate();
+</script>
+</body>
+</html>
